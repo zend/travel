@@ -57,10 +57,18 @@ class TravelDataStore:
         limit: int = 20,
         max_price: Optional[float] = None,
         level: Optional[str] = None,
+        province: Optional[str] = None,
+        coverage_tier: Optional[str] = None,
         poi_ids: Optional[list[str]] = None,
     ) -> list[dict[str, Any]]:
         sql = "SELECT * FROM poi_master WHERE city=? AND category=?"
         params: list[Any] = [city, category]
+        if province:
+            sql += " AND province=?"
+            params.append(province)
+        if coverage_tier:
+            sql += " AND coverage_tier=?"
+            params.append(coverage_tier)
         if max_price is not None:
             sql += " AND price <= ?"
             params.append(max_price)
@@ -72,6 +80,68 @@ class TravelDataStore:
             sql += f" AND poi_id IN ({placeholders})"
             params.extend(poi_ids)
         sql += " ORDER BY CASE level WHEN '5A' THEN 0 WHEN '4A' THEN 1 WHEN '3A' THEN 2 ELSE 9 END, price LIMIT ?"
+        params.append(limit)
+        with self._connect() as conn:
+            rows = conn.execute(sql, params).fetchall()
+        return [dict(r) for r in rows]
+
+    def search_attractions(
+        self,
+        province: Optional[str] = None,
+        city: Optional[str] = None,
+        level: Optional[str] = None,
+        keyword: Optional[str] = None,
+        limit: int = 20,
+    ) -> list[dict[str, Any]]:
+        sql = "SELECT * FROM poi_master WHERE category='attraction'"
+        params: list[Any] = []
+        if province:
+            sql += " AND province=?"
+            params.append(province)
+        if city:
+            sql += " AND city=?"
+            params.append(city)
+        if level:
+            sql += " AND level=?"
+            params.append(level)
+        if keyword:
+            sql += " AND (name LIKE ? OR name_aliases LIKE ?)"
+            kw = f"%{keyword}%"
+            params.extend([kw, kw])
+        sql += (
+            " ORDER BY CASE level WHEN '5A' THEN 0 WHEN '4A' THEN 1 WHEN '3A' THEN 2 ELSE 9 END, "
+            "CASE coverage_tier WHEN 'deep' THEN 0 ELSE 1 END LIMIT ?"
+        )
+        params.append(limit)
+        with self._connect() as conn:
+            rows = conn.execute(sql, params).fetchall()
+        return [dict(r) for r in rows]
+
+    def list_cities(
+        self,
+        province: Optional[str] = None,
+        deep_only: bool = False,
+        limit: int = 500,
+    ) -> list[dict[str, Any]]:
+        sql = """
+            SELECT city, province,
+                   SUM(CASE WHEN category='attraction' THEN 1 ELSE 0 END) AS attraction_count,
+                   SUM(CASE WHEN coverage_tier='deep' THEN 1 ELSE 0 END) AS deep_poi_count,
+                   MAX(coverage_tier) AS best_coverage
+            FROM poi_master
+            WHERE 1=1
+        """
+        params: list[Any] = []
+        if province:
+            sql += " AND province=?"
+            params.append(province)
+        if deep_only:
+            sql += " AND coverage_tier='deep'"
+        sql += """
+            GROUP BY city, province
+            ORDER BY attraction_count DESC, city
+            LIMIT ?
+        """
         params.append(limit)
         with self._connect() as conn:
             rows = conn.execute(sql, params).fetchall()
@@ -131,7 +201,12 @@ class TravelDataStore:
             resolved[cat] = items
         return resolved
 
-    def search_chunks(self, city: str, keyword: str, limit: int = 5) -> list[dict[str, Any]]:
+    def search_chunks(
+        self,
+        city: Optional[str] = None,
+        keyword: str = "",
+        limit: int = 5,
+    ) -> list[dict[str, Any]]:
         path = self.processed_dir / "poi_chunks.jsonl"
         if not path.exists():
             return []
@@ -140,10 +215,12 @@ class TravelDataStore:
         with path.open(encoding="utf-8") as f:
             for line in f:
                 item = json.loads(line)
-                if item.get("city") != city:
+                if city and item.get("city") != city:
                     continue
-                if kw in item.get("text", "").lower() or kw in item.get("poi_id", ""):
-                    hits.append(item)
+                text = item.get("text", "").lower()
+                if kw and kw not in text and kw not in item.get("poi_id", ""):
+                    continue
+                hits.append(item)
                 if len(hits) >= limit:
                     break
         return hits
