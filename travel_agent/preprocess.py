@@ -388,6 +388,9 @@ def _load_intercity_routes() -> list[dict[str, Any]]:
         ("广州", "重庆", 1300, 680),
         ("重庆", "成都", 320, 180),
         ("成都", "广州", corridor.get("approx_distance_km", 1650), cost_ref.get("toll_estimate_gz_to_cd_yuan", 850)),
+        ("长沙", "重庆", 890, 420),
+        ("长沙", "吉首", 430, 200),
+        ("吉首", "重庆", 460, 220),
     ]
     for origin, dest, dist, toll in od_pairs:
         routes.append(

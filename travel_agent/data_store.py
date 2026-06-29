@@ -154,6 +154,15 @@ class TravelDataStore:
             ).fetchone()
         return dict(row) if row else None
 
+    def _hub_center(self, city: str) -> tuple[float, float] | None:
+        hubs = self.get_city_hubs(city)
+        if not hubs:
+            return None
+        for h in hubs:
+            if h.get("hub_type") == "city_center":
+                return float(h["lat"]), float(h["lon"])
+        return float(hubs[0]["lat"]), float(hubs[0]["lon"])
+
     def get_intercity(
         self,
         origin: str,
@@ -174,7 +183,48 @@ class TravelDataStore:
                 """,
                 (origin, dest, mode, limit),
             ).fetchall()
-        return [dict(r) for r in rows]
+        if rows:
+            return [dict(r) for r in rows]
+
+        if mode == "drive":
+            from travel_agent.route_builder import estimate_drive_route
+
+            o = self._hub_center(origin)
+            d = self._hub_center(dest)
+            if o and d:
+                cost_ref = self.drive_defaults.get("cost_reference", {})
+                fuel = cost_ref.get("default_fuel_consumption_l_per_100km", 8.5)
+                price = cost_ref.get("fuel_prices_yuan_per_liter_2025", {}).get(
+                    "chongqing_92", 7.7
+                )
+                return [
+                    estimate_drive_route(
+                        origin, dest, o[0], o[1], d[0], d[1], price, fuel
+                    )
+                ]
+        return []
+
+    def build_pool_for_city(
+        self,
+        city: str,
+        theme: str = "",
+        radius_km: float = 40,
+        attraction_limit: int = 12,
+    ) -> dict[str, Any]:
+        """Build a candidate pool dynamically for cities without precomputed daily_pools."""
+        attractions = self.search_attractions(city=city, limit=attraction_limit)
+        restaurants = self.search_poi(city, "restaurant", limit=8)
+        hotels = self.search_poi(city, "hotel", limit=6)
+        return {
+            "city": city,
+            "theme": theme,
+            "radius_km": radius_km,
+            "candidates": {
+                "attractions": [a["poi_id"] for a in attractions],
+                "restaurants": [r["poi_id"] for r in restaurants],
+                "hotels": [h["poi_id"] for h in hotels],
+            },
+        }
 
     def get_city_hubs(self, city: str) -> list[dict[str, Any]]:
         with self._connect() as conn:

@@ -72,9 +72,20 @@ class TravelPlannerAgent:
             destination=destination,
             mode="drive" if mode == "self_drive" else "train",
         )
-        self.run_tool("get_daily_candidate_pool", day=1)
         self.run_tool("get_city_transport_hubs", city=origin)
         self.run_tool("get_city_transport_hubs", city=destination)
+        self.run_tool(
+            "search_attractions",
+            city=origin,
+            limit=5,
+        )
+        self.run_tool(
+            "search_attractions",
+            city=destination,
+            limit=5,
+        )
+        if origin == "广州" and destination == "成都" and days == 16:
+            self.run_tool("get_daily_candidate_pool", day=1)
 
         travel_plan: TravelPlan = self.planner.plan(request)
         validation = self.validator.validate(travel_plan)
