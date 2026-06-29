@@ -1,0 +1,6 @@
+# OSM 路网体积较大（~650MB），不纳入 git，请运行 scripts/download_mvp_data.sh 下载
+data/road-network/
+
+# 临时下载目录
+data/_downloads/
+data/_src/
