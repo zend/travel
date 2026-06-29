@@ -1,0 +1,38 @@
+{
+  "trip_mode": "self_drive",
+  "route_corridor": {
+    "origin": "广州",
+    "destination": "成都",
+    "key_cities": ["广州", "桂林", "贵阳", "重庆", "成都"],
+    "approx_distance_km": 1650,
+    "approx_drive_hours_highway": 18
+  },
+  "constraints": {
+    "max_daily_drive_km_plain": 450,
+    "max_daily_drive_km_mountain": 280,
+    "max_continuous_drive_hours": 3,
+    "rest_break_minutes_per_3h": 20
+  },
+  "cost_reference": {
+    "fuel_prices_yuan_per_liter_2025": {
+      "guangdong_92": 7.76,
+      "guizhou_92": 7.68,
+      "sichuan_92": 7.73,
+      "chongqing_92": 7.71
+    },
+    "default_fuel_consumption_l_per_100km": 8.5,
+    "toll_estimate_gz_to_cd_yuan": 850,
+    "note": "过路费为经验估算，精确值需高德驾车API"
+  },
+  "elevation_rules": {
+    "acclimatization_altitude_m": 2500,
+    "high_risk_altitude_m": 3500,
+    "max_daily_ascent_m": 1200
+  },
+  "data_gaps_require_api": [
+    "amap_driving_route_v5",
+    "amap_traffic_status",
+    "amap_poi_gas_station",
+    "amap_poi_service_area"
+  ]
+}

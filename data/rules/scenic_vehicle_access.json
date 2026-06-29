@@ -1,0 +1,86 @@
+[
+  {
+    "name": "九寨沟风景名胜区",
+    "province": "四川",
+    "vehicle_access": "park_at_gate",
+    "shuttle_required": true,
+    "notes": "私家车停沟口，景区内仅观光车"
+  },
+  {
+    "name": "峨眉山风景名胜区",
+    "province": "四川",
+    "vehicle_access": "drive_to_parking",
+    "shuttle_required": true,
+    "notes": "可驾车至报国寺/零公里停车场，山上需索道或观光车"
+  },
+  {
+    "name": "乐山大佛景区",
+    "province": "四川",
+    "vehicle_access": "drive_to_parking",
+    "shuttle_required": false,
+    "notes": "景区周边停车场，步行或游船游览"
+  },
+  {
+    "name": "都江堰景区",
+    "province": "四川",
+    "vehicle_access": "drive_to_parking",
+    "shuttle_required": false,
+    "notes": "景区外围多个停车场"
+  },
+  {
+    "name": "青城山",
+    "province": "四川",
+    "vehicle_access": "drive_to_parking",
+    "shuttle_required": true,
+    "notes": "可驾车至山脚，可选索道"
+  },
+  {
+    "name": "成都大熊猫繁育研究基地",
+    "province": "四川",
+    "vehicle_access": "drive_to_parking",
+    "shuttle_required": false,
+    "notes": "建议早到，停车位有限"
+  },
+  {
+    "name": "宽窄巷子",
+    "province": "四川",
+    "vehicle_access": "parking_nearby",
+    "shuttle_required": false,
+    "notes": "市中心，建议公共交通或周边停车场"
+  },
+  {
+    "name": "武侯祠",
+    "province": "四川",
+    "vehicle_access": "parking_nearby",
+    "shuttle_required": false,
+    "notes": "与锦里相邻，停车紧张"
+  },
+  {
+    "name": "三星堆博物馆",
+    "province": "四川",
+    "vehicle_access": "drive_to_parking",
+    "shuttle_required": false,
+    "notes": "广汉市，有专用停车场"
+  },
+  {
+    "name": "黄龙国家级风景名胜区",
+    "province": "四川",
+    "vehicle_access": "park_at_gate",
+    "shuttle_required": true,
+    "notes": "高海拔，注意防滑链与高原反应"
+  },
+  {
+    "name": "海螺沟",
+    "province": "四川",
+    "vehicle_access": "drive_to_parking",
+    "shuttle_required": true,
+    "notes": "需换乘景区观光车"
+  },
+  {
+    "name": "洪崖洞民俗风貌区",
+    "province": "重庆",
+    "vehicle_access": "parking_nearby",
+    "shuttle_required": false,
+    "notes": "渝中区停车难，建议轻轨"
+  }
+]
