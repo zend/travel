@@ -4,14 +4,26 @@ from dataclasses import asdict, dataclass, field
 from typing import Any, Optional
 
 
-CITY_SLUGS = {
-    "广州": "guangzhou",
-    "成都": "chengdu",
-    "重庆": "chongqing",
-    "guangzhou": "广州",
-    "chengdu": "成都",
-    "chongqing": "重庆",
+CHINATRAVEL_CITIES: dict[str, dict[str, str]] = {
+    "beijing": {"display": "北京", "prefix": "bj", "province": "北京"},
+    "shanghai": {"display": "上海", "prefix": "sh", "province": "上海"},
+    "guangzhou": {"display": "广州", "prefix": "gz", "province": "广东"},
+    "shenzhen": {"display": "深圳", "prefix": "sz", "province": "广东"},
+    "hangzhou": {"display": "杭州", "prefix": "hz", "province": "浙江"},
+    "nanjing": {"display": "南京", "prefix": "nj", "province": "江苏"},
+    "suzhou": {"display": "苏州", "prefix": "su", "province": "江苏"},
+    "wuhan": {"display": "武汉", "prefix": "wh", "province": "湖北"},
+    "chengdu": {"display": "成都", "prefix": "cd", "province": "四川"},
+    "chongqing": {"display": "重庆", "prefix": "cq", "province": "重庆"},
 }
+
+CHINATRAVEL_CITY_NAMES = [info["display"] for info in CHINATRAVEL_CITIES.values()]
+DEEP_CITIES = set(CHINATRAVEL_CITY_NAMES)
+
+CITY_SLUGS: dict[str, str] = {}
+for slug, info in CHINATRAVEL_CITIES.items():
+    CITY_SLUGS[info["display"]] = slug
+    CITY_SLUGS[slug] = info["display"]
 
 
 @dataclass
