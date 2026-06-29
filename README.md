@@ -56,6 +56,11 @@ travel_agent/
 - `get_drive_constraints`
 - `search_attraction_knowledge`
 
+## 数据覆盖
+
+- **深覆盖（吃住行）**：ChinaTravel 沙箱 10 城 — 北京、上海、广州、深圳、杭州、南京、苏州、武汉、成都、重庆
+- **浅覆盖（景点）**：全国 14,847 条 A 级景区，336 个地级市
+
 ## 原始数据
 
 见 [data/README.md](data/README.md)

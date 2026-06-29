@@ -129,7 +129,7 @@ class AgentTools:
             },
             {
                 "name": "get_coverage_summary",
-                "description": "获取数据覆盖统计（A档全国浅覆盖 + 广成渝深覆盖）",
+                "description": "获取数据覆盖统计（A档全国浅覆盖 + ChinaTravel 10城深覆盖）",
             },
             {
                 "name": "search_attraction_knowledge",

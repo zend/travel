@@ -8,9 +8,9 @@
 
 ```
 data/
-├── chinatravel-sandbox/     # 成都/广州/重庆 POI + 城际交通（核心）
-│   ├── database/            # ChinaTravel 完整沙箱（10 城）
-│   └── subset/              # 广/成/渝 精简子集
+├── chinatravel-sandbox/     # ChinaTravel 10城 POI + 城际交通（核心）
+│   ├── database/            # 完整沙箱（北京/上海/广州/深圳/杭州/南京/苏州/武汉/成都/重庆）
+│   └── subset/              # 广/成/渝 精简子集（向后兼容）
 ├── scenic-spots/            # 景区名录
 │   ├── 5A.json
 │   ├── a-level-national.csv         # 全国 A 级景区 14847 条（A档）

@@ -11,18 +11,13 @@ from typing import Any, Optional
 
 import pandas as pd
 
-from travel_agent.models import CITY_SLUGS
+from travel_agent.models import CHINATRAVEL_CITIES, CHINATRAVEL_CITY_NAMES, DEEP_CITIES
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA_DIR = ROOT / "data"
 PROCESSED_DIR = DATA_DIR / "processed"
 SANDBOX = DATA_DIR / "chinatravel-sandbox"
 RULES_DIR = DATA_DIR / "rules"
-
-CITY_DISPLAY = {"guangzhou": "广州", "chengdu": "成都", "chongqing": "重庆"}
-CITY_PREFIX = {"guangzhou": "gz", "chengdu": "cd", "chongqing": "cq"}
-FOCUS_CITIES = list(CITY_DISPLAY.keys())
-DEEP_CITIES = set(CITY_DISPLAY.values())
 
 
 def _normalize_city(raw: Any) -> str:
@@ -113,7 +108,7 @@ def _name_similarity(a: str, b: str) -> float:
 
 
 def _parse_city_from_station(name: str) -> str:
-    for city in ("广州", "成都", "重庆", "北京", "上海", "深圳", "杭州", "南京", "武汉", "苏州"):
+    for city in CHINATRAVEL_CITY_NAMES:
         if city in name:
             return city
     return name
@@ -147,7 +142,8 @@ def _load_chinatravel_pois(rules: list[dict[str, Any]]) -> list[dict[str, Any]]:
     rows: list[dict[str, Any]] = []
     base = SANDBOX / "database"
 
-    for slug, city in CITY_DISPLAY.items():
+    for slug, info in CHINATRAVEL_CITIES.items():
+        city = info["display"]
         for category, subdir, type_default in (
             ("attraction", "attractions", ""),
             ("restaurant", "restaurants", ""),
@@ -183,7 +179,7 @@ def _load_chinatravel_pois(rules: list[dict[str, Any]]) -> list[dict[str, Any]]:
                 }
 
                 sub_type = str(r.get("type", r.get("cuisine", r.get("featurehoteltype", type_default))))
-                prefix = CITY_PREFIX[slug]
+                prefix = info["prefix"]
                 row_id = f"{prefix}_{category[0]}{int(r.get('id', len(rows)))}"
 
                 rows.append(
@@ -192,7 +188,7 @@ def _load_chinatravel_pois(rules: list[dict[str, Any]]) -> list[dict[str, Any]]:
                         "name": name,
                         "name_aliases": json.dumps([], ensure_ascii=False),
                         "city": city,
-                        "province": {"广州": "广东", "成都": "四川", "重庆": "重庆"}[city],
+                        "province": info["province"],
                         "category": category,
                         "sub_type": sub_type,
                         "level": "",
@@ -319,7 +315,7 @@ def _load_a_level_pois(
 def _load_intercity_routes() -> list[dict[str, Any]]:
     routes: list[dict[str, Any]] = []
     train_dir = SANDBOX / "database" / "intercity_transport" / "train"
-    focus = set(CITY_DISPLAY.values())
+    sandbox_cities = set(CHINATRAVEL_CITY_NAMES)
 
     if train_dir.exists():
         for f in train_dir.glob("from_*_to_*.json"):
@@ -327,7 +323,7 @@ def _load_intercity_routes() -> list[dict[str, Any]]:
             if not m:
                 continue
             origin, dest = m.group(1), m.group(2)
-            if origin not in focus and dest not in focus:
+            if origin not in sandbox_cities or dest not in sandbox_cities:
                 continue
             for item in json.loads(f.read_text(encoding="utf-8")):
                 dep_min = _time_to_minutes(item.get("BeginTime"))
@@ -345,7 +341,7 @@ def _load_intercity_routes() -> list[dict[str, Any]]:
                         "dep_min": dep_min,
                         "arr_min": arr_min,
                         "duration_min": int(float(item.get("Duration", 0)) * 60),
-                        "cost": float(item.get("Cost", 0)),
+                        "cost": float(item.get("Cost") or 0),
                     }
                 )
 
@@ -358,7 +354,7 @@ def _load_intercity_routes() -> list[dict[str, Any]]:
                 item = json.loads(line)
                 from_city = _parse_city_from_station(item.get("From", ""))
                 to_city = _parse_city_from_station(item.get("To", ""))
-                if from_city not in focus and to_city not in focus:
+                if from_city not in sandbox_cities or to_city not in sandbox_cities:
                     continue
                 dep_min = _time_to_minutes(item.get("BeginTime"))
                 arr_min = _time_to_minutes(item.get("EndTime"))
@@ -375,7 +371,7 @@ def _load_intercity_routes() -> list[dict[str, Any]]:
                         "dep_min": dep_min,
                         "arr_min": arr_min,
                         "duration_min": int(float(item.get("Duration", 0)) * 60),
-                        "cost": float(item.get("Cost", 0)),
+                        "cost": float(item.get("Cost") or 0),
                     }
                 )
 
@@ -414,7 +410,8 @@ def _load_city_hubs() -> list[dict[str, Any]]:
     poi_base = SANDBOX / "database" / "poi"
     keywords = ("机场", "火车站", "南站", "北站", "东站", "西站", "站")
 
-    for slug, city in CITY_DISPLAY.items():
+    for slug, info in CHINATRAVEL_CITIES.items():
+        city = info["display"]
         poi_file = poi_base / slug / "poi.json"
         if not poi_file.exists():
             continue
@@ -434,7 +431,7 @@ def _load_city_hubs() -> list[dict[str, Any]]:
                     "hub_type": hub_type,
                     "lat": float(pos[0]),
                     "lon": float(pos[1]),
-                    "province": {"广州": "广东", "成都": "四川", "重庆": "重庆"}[city],
+                    "province": info["province"],
                     "attraction_count": 0,
                 }
             )
@@ -629,7 +626,8 @@ def build_processed_data(
 
     manifest = {
         "generated_at": datetime.now(timezone.utc).isoformat(),
-        "coverage_tier": "A",
+        "coverage_tier": "A+10",
+        "chinatravel_cities": sorted(CHINATRAVEL_CITY_NAMES),
         "poi_count": len(poi_df),
         "deep_poi_count": int((poi_df["coverage_tier"] == "deep").sum()),
         "shallow_attraction_count": int(
