@@ -22,6 +22,47 @@ RULES_DIR = DATA_DIR / "rules"
 CITY_DISPLAY = {"guangzhou": "广州", "chengdu": "成都", "chongqing": "重庆"}
 CITY_PREFIX = {"guangzhou": "gz", "chengdu": "cd", "chongqing": "cq"}
 FOCUS_CITIES = list(CITY_DISPLAY.keys())
+DEEP_CITIES = set(CITY_DISPLAY.values())
+
+
+def _normalize_city(raw: Any) -> str:
+    if raw is None or (isinstance(raw, float) and math.isnan(raw)):
+        return ""
+    city = str(raw).strip()
+    if not city or city.lower() == "nan":
+        return ""
+    for suffix in ("市", "地区", "盟"):
+        if city.endswith(suffix):
+            city = city[: -len(suffix)]
+    if city.endswith("自治州"):
+        city = city[: -3]
+        for ethnic in (
+            "藏族羌族",
+            "土家族苗族",
+            "苗族侗族",
+            "布依族苗族",
+            "哈尼族彝族",
+            "壮族苗族",
+            "傣族景颇族",
+            "傈僳族",
+            "蒙古族藏族自治州",
+            "朝鲜族",
+            "回族",
+            "蒙古族",
+            "壮族",
+            "彝族",
+            "傣族",
+            "白族",
+            "羌族",
+        ):
+            city = city.replace(ethnic, "")
+        return city.rstrip("族") or city
+    return city
+
+
+def _city_slug(city: str) -> str:
+    slug = re.sub(r"[^a-zA-Z0-9\u4e00-\u9fff]+", "", city)
+    return slug[:8] or "xx"
 
 
 def _time_to_minutes(value: Any) -> Optional[int]:
@@ -168,6 +209,7 @@ def _load_chinatravel_pois(rules: list[dict[str, Any]]) -> list[dict[str, Any]]:
                         "shuttle_required": int(vehicle["shuttle_required"]),
                         "parking_notes": vehicle["parking_notes"],
                         "in_sandbox": 1,
+                        "coverage_tier": "deep",
                         "recommended_food": str(r.get("recommendedfood", "") or ""),
                         "num_bed": int(r.get("numbed", 0) or 0),
                     }
@@ -184,13 +226,22 @@ def _load_a_level_pois(
         for r in rows
         if r["category"] == "attraction"
     }
+    attractions_by_city: dict[str, list[dict[str, Any]]] = {}
+    for r in rows:
+        if r["category"] == "attraction":
+            attractions_by_city.setdefault(r["city"], []).append(r)
 
-    for province_file, province, default_city in (
-        ("a-level-四川.csv", "四川", "成都"),
-        ("a-level-广东.csv", "广东", "广州"),
-        ("a-level-重庆.csv", "重庆", "重庆"),
-    ):
-        path = DATA_DIR / "scenic-spots" / province_file
+    national_path = DATA_DIR / "scenic-spots" / "a-level-national.csv"
+    if national_path.exists():
+        sources = [("national", national_path)]
+    else:
+        sources = [
+            ("province", DATA_DIR / "scenic-spots" / f"a-level-{p}.csv")
+            for p in ("广东", "四川", "重庆")
+        ]
+
+    counter = 0
+    for source_kind, path in sources:
         if not path.exists():
             continue
         df = pd.read_csv(path)
@@ -202,19 +253,18 @@ def _load_a_level_pois(
             lon = r.get("坐标(GCJ02)Lng", r.get("坐标(WGS84)Lng"))
             if pd.isna(lat) or pd.isna(lon):
                 continue
-            city = str(r.get("所属城市", default_city)).replace("市", "")
-            if city not in CITY_DISPLAY.values():
-                city = default_city
+
+            province = str(r.get("所属省份", "")).strip()
+            city = _normalize_city(r.get("所属城市", ""))
+            if not city:
+                continue
 
             key = (city, _normalize_name(name), round(float(lat), 3), round(float(lon), 3))
             if key in existing_keys:
                 continue
 
-            # fuzzy dedupe against sandbox
             dup = False
-            for ex in rows:
-                if ex["category"] != "attraction" or ex["city"] != city:
-                    continue
+            for ex in attractions_by_city.get(city, []):
                 if _name_similarity(ex["name"], name) >= 0.82:
                     dup = True
                     aliases = json.loads(ex.get("name_aliases") or "[]")
@@ -232,36 +282,37 @@ def _load_a_level_pois(
                 continue
 
             vehicle = _match_vehicle_rule(name, rules)
-            slug = {v: k for k, v in CITY_DISPLAY.items()}.get(city, "chengdu")
-            al_prefix = CITY_PREFIX.get(slug, "xx")
-            rows.append(
-                {
-                    "poi_id": f"al_{al_prefix}_{i}",
-                    "name": name,
-                    "name_aliases": json.dumps([], ensure_ascii=False),
-                    "city": city,
-                    "province": province,
-                    "category": "attraction",
-                    "sub_type": "A级景区",
-                    "level": str(r.get("等级", "")),
-                    "lat": float(lat),
-                    "lon": float(lon),
-                    "coord_sys": "GCJ02",
-                    "open_min": 480,
-                    "close_min": 1080,
-                    "price": 0.0,
-                    "duration_min": 120,
-                    "duration_max_min": 240,
-                    "source": "a_level",
-                    "vehicle_access": vehicle["vehicle_access"],
-                    "shuttle_required": int(vehicle["shuttle_required"]),
-                    "parking_notes": vehicle["parking_notes"],
-                    "in_sandbox": 0,
-                    "recommended_food": "",
-                    "num_bed": 0,
-                }
-            )
+            counter += 1
+            poi_id = f"al_{_city_slug(city)}_{counter}"
+            row = {
+                "poi_id": poi_id,
+                "name": name,
+                "name_aliases": json.dumps([], ensure_ascii=False),
+                "city": city,
+                "province": province,
+                "category": "attraction",
+                "sub_type": "A级景区",
+                "level": str(r.get("等级", "")),
+                "lat": float(lat),
+                "lon": float(lon),
+                "coord_sys": "GCJ02",
+                "open_min": 480,
+                "close_min": 1080,
+                "price": 0.0,
+                "duration_min": 120,
+                "duration_max_min": 240,
+                "source": "a_level",
+                "vehicle_access": vehicle["vehicle_access"],
+                "shuttle_required": int(vehicle["shuttle_required"]),
+                "parking_notes": vehicle["parking_notes"],
+                "in_sandbox": 0,
+                "coverage_tier": "shallow",
+                "recommended_food": "",
+                "num_bed": 0,
+            }
+            rows.append(row)
             existing_keys.add(key)
+            attractions_by_city.setdefault(city, []).append(row)
     return rows
 
 
@@ -337,6 +388,9 @@ def _load_intercity_routes() -> list[dict[str, Any]]:
         ("广州", "重庆", 1300, 680),
         ("重庆", "成都", 320, 180),
         ("成都", "广州", corridor.get("approx_distance_km", 1650), cost_ref.get("toll_estimate_gz_to_cd_yuan", 850)),
+        ("长沙", "重庆", 890, 420),
+        ("长沙", "吉首", 430, 200),
+        ("吉首", "重庆", 460, 220),
     ]
     for origin, dest, dist, toll in od_pairs:
         routes.append(
@@ -383,6 +437,28 @@ def _load_city_hubs() -> list[dict[str, Any]]:
                     "hub_type": hub_type,
                     "lat": float(pos[0]),
                     "lon": float(pos[1]),
+                    "province": {"广州": "广东", "成都": "四川", "重庆": "重庆"}[city],
+                    "attraction_count": 0,
+                }
+            )
+
+    centers_path = DATA_DIR / "reference" / "city_centers.csv"
+    if centers_path.exists():
+        centers = pd.read_csv(centers_path)
+        hub_cities = {h["city"] for h in hubs if h["hub_type"] == "city_center"}
+        for _, row in centers.iterrows():
+            city = str(row["city"])
+            if city in hub_cities:
+                continue
+            hubs.append(
+                {
+                    "city": city,
+                    "name": f"{city}市中心",
+                    "hub_type": "city_center",
+                    "lat": float(row["lat"]),
+                    "lon": float(row["lon"]),
+                    "province": str(row.get("province", "")),
+                    "attraction_count": int(row.get("attraction_count", 0) or 0),
                 }
             )
     return hubs
@@ -490,6 +566,8 @@ def build_processed_data(
     conn.executescript(
         """
         CREATE INDEX IF NOT EXISTS idx_poi_city_cat ON poi_master(city, category);
+        CREATE INDEX IF NOT EXISTS idx_poi_province ON poi_master(province);
+        CREATE INDEX IF NOT EXISTS idx_poi_tier ON poi_master(coverage_tier);
         CREATE INDEX IF NOT EXISTS idx_poi_level ON poi_master(level);
         CREATE INDEX IF NOT EXISTS idx_ic_od ON intercity_routes(origin_city, dest_city, mode);
         CREATE INDEX IF NOT EXISTS idx_hub_city ON city_hubs(city, hub_type);
@@ -554,9 +632,17 @@ def build_processed_data(
 
     manifest = {
         "generated_at": datetime.now(timezone.utc).isoformat(),
+        "coverage_tier": "A",
         "poi_count": len(poi_df),
+        "deep_poi_count": int((poi_df["coverage_tier"] == "deep").sum()),
+        "shallow_attraction_count": int(
+            ((poi_df["coverage_tier"] == "shallow") & (poi_df["category"] == "attraction")).sum()
+        ),
         "route_count": len(routes_df),
         "hub_count": len(hubs_df),
+        "city_count": int(poi_df["city"].nunique()),
+        "province_count": int(poi_df["province"].nunique()),
+        "deep_cities": sorted(DEEP_CITIES),
         "daily_pool_days": len(daily_pools),
         "cities": sorted(poi_df["city"].unique().tolist()),
         "db_path": str(db_path.relative_to(ROOT)),
