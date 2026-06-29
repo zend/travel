@@ -1,5 +1,15 @@
+# Python
+__pycache__/
+*.pyc
+
 # OSM 路网体积较大（~650MB），不纳入 git，请运行 scripts/download_mvp_data.sh 下载
 data/road-network/
+
+# 预处理产物（运行 scripts/preprocess_for_agent.py 生成）
+data/processed/
+
+# Agent 输出
+output/
 
 # 临时下载目录
 data/_downloads/
