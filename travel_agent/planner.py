@@ -82,15 +82,27 @@ class RuleBasedPlanner:
                         )
                     )
                     cursor = 10 * 60
-            elif day == 16 and request.mode == "self_drive":
+            elif day == request.days and request.mode == "self_drive":
                 routes = self.tools.get_intercity_routes(
                     request.destination, request.origin, mode="drive", limit=1
                 )["routes"]
                 if routes:
                     r = routes[0]
-                    day_plan.drive_km = float(r.get("distance_km", 1650))
-                    day_plan.drive_notes = "成都→广州 返程（可拆分为多天）"
-                    warnings.append("16天单日返程1650km不现实，建议改为航班/高铁或增加缓冲日")
+                    day_plan.drive_km = float(r.get("distance_km", 0))
+                    day_plan.drive_notes = (
+                        f"{request.destination}→{request.origin} 返程（可拆分为多天）"
+                    )
+                    max_plain = (
+                        self.tools.get_drive_constraints()
+                        .get("constraints", {})
+                        .get("max_daily_drive_km_plain", 450)
+                    )
+                    if day_plan.drive_km > max_plain:
+                        warnings.append(
+                            f"第{request.days}天单日返程 {day_plan.drive_km:.0f}km "
+                            f"超过单日自驾上限 {max_plain:.0f}km，不现实，"
+                            f"建议改为航班/高铁或增加缓冲日"
+                        )
                     day_plan.activities.append(
                         Activity(
                             type="drive",
